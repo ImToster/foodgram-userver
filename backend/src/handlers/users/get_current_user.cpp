@@ -3,12 +3,14 @@
 #include <userver/server/handlers/exceptions.hpp>
 
 #include "auth/user_id.hpp"
+#include "handlers/error_codes.hpp"
 #include "handlers/users/user_json.hpp"
 
 namespace foodgram::handlers::users {
 
 using userver::server::handlers::ExternalBody;
 using userver::server::handlers::ResourceNotFound;
+using userver::server::handlers::ServiceErrorCode;
 using userver::server::http::HttpRequest;
 using userver::server::request::RequestContext;
 using userver::storages::postgres::ClusterHostType;
@@ -23,7 +25,7 @@ json::Value GetCurrentUser::HandleRequestJsonThrow(
 
     const auto rows = pg_client_.GetUser(ClusterHostType::kSlave, user_id, user_id);
     if (rows.empty()) {
-        throw ResourceNotFound(ExternalBody{"User not found"});
+        throw ResourceNotFound(ServiceErrorCode{codes::kNotFound}, ExternalBody{"User not found"});
     }
 
     return UserToJson(rows.front());

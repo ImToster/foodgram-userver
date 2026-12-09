@@ -1,0 +1,17 @@
+description: Allowed image extensions for recipe and avatar uploads
+schema:
+    type: object
+    additionalProperties: false
+    properties:
+        allowed_image_extensions:
+            type: array
+            items:
+                type: string
+    required:
+      - allowed_image_extensions
+default:
+    allowed_image_extensions:
+      - jpg
+      - png
+      - gif
+      - webp

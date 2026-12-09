@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ghcr.io/userver-framework/ubuntu-22.04-userver-pg-dev:v3.2
+FROM ghcr.io/userver-framework/ubuntu-22.04-userver-pg-dev:v3.3
 
 WORKDIR /app
 COPY . .

@@ -15,6 +15,7 @@
 #include <userver/utils/daemon_run.hpp>
 
 #include <auth/auth_bearer.hpp>
+#include <auth/jwt.hpp>
 #include <handlers/auth/login.hpp>
 #include <handlers/auth/logout.hpp>
 #include <handlers/ingredients/get_ingredient.hpp>
@@ -55,6 +56,7 @@ int main(int argc, char* argv[]) {
             .Append<userver::server::handlers::TestsControl>()
             .Append<userver::congestion_control::Component>()
             .Append<userver::components::Postgres>("postgres-db-1")
+            .Append<foodgram::auth::Jwt>()
             .Append<foodgram::storage::Media>()
             .Append<foodgram::handlers::users::ListUsers>()
             .Append<foodgram::handlers::users::RegisterUser>()

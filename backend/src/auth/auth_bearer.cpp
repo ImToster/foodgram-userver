@@ -1,7 +1,6 @@
 #include "auth/auth_bearer.hpp"
 
 #include <cstdint>
-#include <exception>
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,14 +8,12 @@
 #include <utility>
 
 #include <userver/components/component_context.hpp>
-#include <userver/dynamic_config/storage/component.hpp>
 #include <userver/http/common_headers.hpp>
 #include <userver/server/handlers/exceptions.hpp>
 
+#include "auth/jwt.hpp"
 #include "auth/user_id.hpp"
-#include "config.hpp"
 #include "handlers/error_codes.hpp"
-#include "utils/jwt.hpp"
 
 namespace foodgram::auth {
 
@@ -37,8 +34,8 @@ class AuthCheckerBearer final : public userver::server::handlers::auth::AuthChec
 public:
     using AuthCheckResult = userver::server::handlers::auth::AuthCheckResult;
 
-    AuthCheckerBearer(userver::dynamic_config::Source config_source, bool is_required)
-        : config_source_(config_source),
+    AuthCheckerBearer(const Jwt& jwt, bool is_required)
+        : jwt_(jwt),
           is_required_(is_required) {}
 
     [[nodiscard]] AuthCheckResult CheckAuth(
@@ -49,7 +46,7 @@ public:
     [[nodiscard]] bool SupportsUserAuth() const noexcept override { return true; }
 
 private:
-    userver::dynamic_config::Source config_source_;
+    const Jwt& jwt_;
     const bool is_required_;
 };
 
@@ -75,13 +72,9 @@ AuthCheckerBearer::AuthCheckResult AuthCheckerBearer::CheckAuth(
 
     const std::string_view token{auth_value.data() + kBearerPrefix.size()};
 
-    const auto secret = config_source_.GetCopy(config::kJwtSecret);
-
-    std::optional<std::int64_t> user_id;
-    try {
-        user_id = utils::jwt::DecodeToken(secret, token).get_claim_value<std::int64_t>("user_id");
-    } catch (const std::exception& error) {
-        ThrowUnauthorized("Token verification error", error.what());
+    const auto user_id = jwt_.VerifyUserId(token);
+    if (!user_id) {
+        ThrowUnauthorized("Token verification error");
     }
 
     SetUserId(request_context, user_id);
@@ -91,12 +84,12 @@ AuthCheckerBearer::AuthCheckResult AuthCheckerBearer::CheckAuth(
 }  // namespace
 
 CheckerFactory::CheckerFactory(const userver::components::ComponentContext& context)
-    : config_source_(context.FindComponent<userver::components::DynamicConfig>().GetSource()) {}
+    : jwt_(context.FindComponent<Jwt>()) {}
 
 userver::server::handlers::auth::AuthCheckerBasePtr CheckerFactory::MakeAuthChecker(
     const userver::server::handlers::auth::HandlerAuthConfig& auth_config
 ) const {
-    return std::make_shared<AuthCheckerBearer>(config_source_, auth_config["required"].As<bool>(false));
+    return std::make_shared<AuthCheckerBearer>(jwt_, auth_config["required"].As<bool>(false));
 }
 
 }  // namespace foodgram::auth

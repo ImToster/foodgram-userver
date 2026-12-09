@@ -5,10 +5,10 @@
 #include <string>
 #include <string_view>
 
+#include <dynamic_config/variables/MEDIA.hpp>
 #include <userver/crypto/base64.hpp>
 #include <userver/server/handlers/exceptions.hpp>
 
-#include "config.hpp"
 #include "handlers/error_codes.hpp"
 
 namespace foodgram::utils {
@@ -40,7 +40,7 @@ std::optional<ImageFormat> DetectFormat(std::string_view data) {
     return std::nullopt;
 }
 
-bool IsAllowed(std::string_view extension, const config::MediaConfig& settings) {
+bool IsAllowed(std::string_view extension, const dynamic_config::media::VariableTypeRaw& settings) {
     const auto& allowed = settings.allowed_image_extensions;
     return std::find(allowed.begin(), allowed.end(), extension) != allowed.end();
 }
@@ -73,7 +73,7 @@ Image ParseImage(std::string_view value, const userver::dynamic_config::Snapshot
         ThrowInvalidImage();
     }
 
-    if (!IsAllowed(format->extension, snapshot[config::kMedia])) {
+    if (!IsAllowed(format->extension, snapshot[dynamic_config::MEDIA])) {
         throw ClientError(
             ServiceErrorCode{foodgram::handlers::codes::kUnsupportedImageFormat},
             ExternalBody{"Unsupported image format"}

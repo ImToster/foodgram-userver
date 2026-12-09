@@ -1,12 +1,12 @@
 #include "handlers/auth/login.hpp"
 
 #include <docs/api/openapi-schema.hpp>
+#include <userver/components/component_context.hpp>
 #include <userver/formats/json/value_builder.hpp>
 #include <userver/server/handlers/exceptions.hpp>
 
-#include "config.hpp"
+#include "auth/jwt.hpp"
 #include "handlers/error_codes.hpp"
-#include "utils/jwt.hpp"
 #include "utils/password.hpp"
 
 namespace foodgram::handlers::auth {
@@ -18,6 +18,10 @@ using userver::server::http::HttpRequest;
 using userver::server::request::RequestContext;
 using userver::storages::postgres::ClusterHostType;
 namespace json = userver::formats::json;
+
+Login::Login(const userver::components::ComponentConfig& config, const userver::components::ComponentContext& context)
+    : Common(config, context),
+      jwt_(context.FindComponent<foodgram::auth::Jwt>()) {}
 
 json::Value Login::HandleRequestJsonThrow(
     const HttpRequest&,
@@ -34,10 +38,8 @@ json::Value Login::HandleRequestJsonThrow(
         );
     }
 
-    const auto config = config_source_.GetSnapshot();
-
     json::ValueBuilder result;
-    result["auth_token"] = utils::jwt::GenerateToken(config[config::kJwtSecret], users.front().id.value());
+    result["auth_token"] = jwt_.MakeToken(users.front().id.value());
     return result.ExtractValue();
 }
 

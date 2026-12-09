@@ -7,7 +7,7 @@ is-testing: false
 server-port: 8080
 
 jwt-secret#env: JWT_SECRET
-jwt-secret#fallback: foodgram-secret
+jwt-secret#fallback: foodgram-dev-jwt-secret-change-me
 
 media-url: http://silo:9000
 media-public-url#env: MEDIA_PUBLIC_URL

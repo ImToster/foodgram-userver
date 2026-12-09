@@ -13,6 +13,7 @@
 #include <userver/storages/postgres/io/row_types.hpp>
 
 #include "auth/user_id.hpp"
+#include "handlers/error_codes.hpp"
 #include "handlers/recipes/ingredient_errors.hpp"
 #include "handlers/recipes/recipe_data.hpp"
 #include "handlers/recipes/recipe_json.hpp"
@@ -24,6 +25,7 @@ namespace foodgram::handlers::recipes {
 using userver::server::handlers::ClientError;
 using userver::server::handlers::CustomHandlerException;
 using userver::server::handlers::ExternalBody;
+using userver::server::handlers::HandlerErrorCode;
 using userver::server::handlers::ResourceNotFound;
 using userver::server::handlers::ServiceErrorCode;
 using userver::server::http::HttpRequest;
@@ -44,7 +46,9 @@ json::Value UpdateRecipe::HandleRequestJsonThrow(
     const auto current = FindRecipe(pg_client_, ClusterHostType::kMaster, id, user_id);
     if (current.author_id.value() != user_id) {
         throw CustomHandlerException(
-            HandlerErrorCode::kForbidden, ExternalBody{"Only the author can modify the recipe"}
+            HandlerErrorCode::kForbidden,
+            ServiceErrorCode{codes::kForbidden},
+            ExternalBody{"Only the author can modify the recipe"}
         );
     }
 
@@ -82,7 +86,7 @@ json::Value UpdateRecipe::HandleRequestJsonThrow(
         ).AsOptionalSingleRow<UpdateRecipeRow>(userver::storages::postgres::kRowTag);
 
         if (!updated) {
-            throw ResourceNotFound(ExternalBody{"Recipe not found"});
+            throw ResourceNotFound(ServiceErrorCode{codes::kNotFound}, ExternalBody{"Recipe not found"});
         }
 
         if (body.ingredients) {

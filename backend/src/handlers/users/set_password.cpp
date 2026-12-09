@@ -30,7 +30,7 @@ json::Value SetPassword::HandleRequestJsonThrow(
 
     const auto passwords = pg_client_.GetPassword(ClusterHostType::kMaster, user_id);
     if (passwords.empty() || !passwords.front()) {
-        throw ResourceNotFound(ExternalBody{"User not found"});
+        throw ResourceNotFound(ServiceErrorCode{codes::kNotFound}, ExternalBody{"User not found"});
     }
 
     if (!utils::CheckPassword(body.current_password, *passwords.front())) {

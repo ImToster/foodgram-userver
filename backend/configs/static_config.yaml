@@ -44,7 +44,6 @@ components_manager:
 
         dynamic-config:
             defaults:
-                JWT_SECRET: $jwt-secret
                 MEDIA:
                     allowed_image_extensions:
                       - jpg
@@ -80,6 +79,9 @@ components_manager:
             task_processor: main-task-processor
             throttling_enabled: false
             url_trailing_slash: strict-match
+
+        jwt:
+            secret: $jwt-secret
 
         media-storage:
             url: $media-url

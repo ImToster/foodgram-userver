@@ -10,6 +10,8 @@
 #include <userver/server/handlers/exceptions.hpp>
 #include <userver/server/http/http_request.hpp>
 
+#include "handlers/error_codes.hpp"
+
 namespace foodgram::utils {
 
 inline std::int64_t ParsePathId(std::string_view value) {
@@ -17,6 +19,7 @@ inline std::int64_t ParsePathId(std::string_view value) {
         return std::stoll(std::string{value});
     } catch (const std::exception&) {
         throw userver::server::handlers::ResourceNotFound(
+            userver::server::handlers::ServiceErrorCode{foodgram::handlers::codes::kNotFound},
             userver::server::handlers::ExternalBody{"Object not found"}
         );
     }

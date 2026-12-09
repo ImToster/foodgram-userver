@@ -1,6 +1,6 @@
 services:
   backend:
-    image: ghcr.io/userver-framework/ubuntu-22.04-userver-pg-dev:v3.2
+    image: ghcr.io/userver-framework/ubuntu-22.04-userver-pg-dev:v3.3
     command: sleep infinity
     depends_on:
       db:

@@ -6,10 +6,10 @@ is-testing: true
 
 server-port: 8080
 
-jwt-secret: foodgram-secret
+jwt-secret: foodgram-dev-jwt-secret-change-me
 
 media-url: http://silo:9000
-media-public-url: http://silo:9000/foodgram-media
+media-public-url: http://localhost/media
 media-bucket: foodgram-media
 s3-access-key: minioadmin
 s3-secret-key: minioadmin

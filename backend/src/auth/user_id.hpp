@@ -2,22 +2,24 @@
 
 #include <cstdint>
 #include <optional>
-#include <string>
-#include <string_view>
 #include <utility>
 
 #include <userver/server/request/request_context.hpp>
+#include <userver/utils/any_storage.hpp>
 
 namespace foodgram::auth {
 
-inline constexpr std::string_view kUserId = "user_id";
+inline const userver::utils::AnyStorageDataTag<
+    userver::server::request::StorageContext,
+    std::optional<std::int64_t>
+> kUserId;
 
 inline std::optional<std::int64_t> GetUserId(const userver::server::request::RequestContext& context) {
-    return context.GetData<std::optional<std::int64_t>>(kUserId);
+    return context.GetData(kUserId);
 }
 
 inline void SetUserId(userver::server::request::RequestContext& context, std::optional<std::int64_t> user_id) {
-    context.SetData(std::string{kUserId}, std::move(user_id));
+    context.SetData(kUserId, std::move(user_id));
 }
 
 }  // namespace foodgram::auth

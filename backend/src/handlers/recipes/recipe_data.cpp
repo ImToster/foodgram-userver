@@ -6,10 +6,13 @@
 
 #include <userver/server/handlers/exceptions.hpp>
 
+#include "handlers/error_codes.hpp"
+
 namespace foodgram::handlers::recipes {
 
 using userver::server::handlers::ExternalBody;
 using userver::server::handlers::ResourceNotFound;
+using userver::server::handlers::ServiceErrorCode;
 using userver::storages::postgres::ClusterHostType;
 
 std::vector<GetRecipeIngredientsRow> LoadIngredients(
@@ -33,7 +36,7 @@ GetRecipeRow FindRecipe(
 ) {
     auto rows = client.GetRecipe(host_type, recipe_id, viewer_id);
     if (rows.empty()) {
-        throw ResourceNotFound(ExternalBody{"Recipe not found"});
+        throw ResourceNotFound(ServiceErrorCode{codes::kNotFound}, ExternalBody{"Recipe not found"});
     }
     return std::move(rows.front());
 }

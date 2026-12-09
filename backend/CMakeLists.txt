@@ -19,17 +19,6 @@ userver_setup_environment()
 include(FetchContent)
 
 FetchContent_Declare(
-    cpp-jwt
-    GIT_REPOSITORY https://github.com/arun11299/cpp-jwt.git
-    GIT_TAG v1.5.1
-    GIT_SHALLOW TRUE
-)
-set(CPP_JWT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(CPP_JWT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(CPP_JWT_INSTALL OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(cpp-jwt)
-
-FetchContent_Declare(
     pdfgen
     GIT_REPOSITORY https://github.com/AndreRenaud/PDFGen.git
     GIT_TAG 17e72faaa69814ed824359908339c8fd7c852e00
@@ -50,6 +39,7 @@ include_directories(src)
 add_library(
     ${PROJECT_NAME}_objs OBJECT
     src/auth/auth_bearer.cpp
+    src/auth/jwt.cpp
     src/handlers/auth/login.cpp
     src/handlers/auth/logout.cpp
     src/handlers/common.cpp
@@ -79,16 +69,15 @@ add_library(
     src/handlers/users/unsubscribe.cpp
     src/storage/media.cpp
     src/utils/image.cpp
-    src/utils/jwt.cpp
     src/utils/password.cpp
     src/utils/pdf.cpp
 )
 target_link_libraries(
     ${PROJECT_NAME}_objs
     PUBLIC userver::core
+           userver::universal
            userver::postgresql
            userver::s3api
-           cpp-jwt
            foodgram_pdfgen
 )
 
@@ -106,6 +95,12 @@ userver_target_generate_chaotic(
     RELATIVE_TO "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}-chgen)
+
+userver_target_generate_chaotic_dynamic_configs(
+    ${PROJECT_NAME}-dynconf
+    "${CMAKE_CURRENT_SOURCE_DIR}/dynconf/*.yaml"
+)
+target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}-dynconf)
 
 userver_add_sql_library(
     ${PROJECT_NAME}_sql

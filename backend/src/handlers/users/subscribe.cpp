@@ -57,7 +57,7 @@ json::Value Subscribe::HandleRequestJsonThrow(
 
     auto authors = pg_client_.GetUserWithRecipesCount(ClusterHostType::kMaster, id, user_id);
     if (authors.empty()) {
-        throw ResourceNotFound(ExternalBody{"User not found"});
+        throw ResourceNotFound(ServiceErrorCode{codes::kNotFound}, ExternalBody{"User not found"});
     }
 
     if (id == *user_id) {

@@ -83,6 +83,7 @@ private:
             const auto page = utils::TryParseIntegerArg(request, "page");
             if (!page) {
                 throw userver::server::handlers::ResourceNotFound(
+                    userver::server::handlers::ServiceErrorCode{codes::kNotFound},
                     userver::server::handlers::ExternalBody{"Page not found"}
                 );
             }
@@ -100,6 +101,7 @@ private:
         const auto pages = count > 0 ? (count + pagination.limit - 1) / pagination.limit : 1;
         if (pagination.page < 1 || pagination.page > pages) {
             throw userver::server::handlers::ResourceNotFound(
+                userver::server::handlers::ServiceErrorCode{codes::kNotFound},
                 userver::server::handlers::ExternalBody{"Page not found"}
             );
         }

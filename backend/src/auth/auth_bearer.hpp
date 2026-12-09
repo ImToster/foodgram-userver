@@ -2,10 +2,11 @@
 
 #include <string_view>
 
-#include <userver/dynamic_config/source.hpp>
 #include <userver/server/handlers/auth/auth_checker_factory.hpp>
 
 namespace foodgram::auth {
+
+class Jwt;
 
 class CheckerFactory final : public userver::server::handlers::auth::AuthCheckerFactoryBase {
 public:
@@ -18,7 +19,7 @@ public:
     ) const override;
 
 private:
-    userver::dynamic_config::Source config_source_;
+    const Jwt& jwt_;
 };
 
 }  // namespace foodgram::auth

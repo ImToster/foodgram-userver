@@ -4,6 +4,7 @@
 #include <userver/server/http/http_status.hpp>
 
 #include "auth/user_id.hpp"
+#include "handlers/error_codes.hpp"
 #include "handlers/recipes/recipe_data.hpp"
 #include "utils/request.hpp"
 
@@ -11,6 +12,8 @@ namespace foodgram::handlers::recipes {
 
 using userver::server::handlers::CustomHandlerException;
 using userver::server::handlers::ExternalBody;
+using userver::server::handlers::HandlerErrorCode;
+using userver::server::handlers::ServiceErrorCode;
 using userver::server::http::HttpRequest;
 using userver::server::http::HttpStatus;
 using userver::server::request::RequestContext;
@@ -28,7 +31,9 @@ json::Value DeleteRecipe::HandleRequestJsonThrow(
     const auto recipe = FindRecipe(pg_client_, ClusterHostType::kMaster, id, user_id);
     if (recipe.author_id.value() != user_id) {
         throw CustomHandlerException(
-            HandlerErrorCode::kForbidden, ExternalBody{"Only the author can delete the recipe"}
+            HandlerErrorCode::kForbidden,
+            ServiceErrorCode{codes::kForbidden},
+            ExternalBody{"Only the author can delete the recipe"}
         );
     }
 

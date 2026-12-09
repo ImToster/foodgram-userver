@@ -30,7 +30,7 @@ json::Value Unsubscribe::HandleRequestJsonThrow(
     const auto user_id = foodgram::auth::GetUserId(context);
 
     if (pg_client_.GetUser(ClusterHostType::kMaster, id, user_id).empty()) {
-        throw ResourceNotFound(ExternalBody{"User not found"});
+        throw ResourceNotFound(ServiceErrorCode{codes::kNotFound}, ExternalBody{"User not found"});
     }
 
     if (id == *user_id) {

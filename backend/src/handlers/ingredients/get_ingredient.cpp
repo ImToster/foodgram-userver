@@ -2,6 +2,7 @@
 
 #include <userver/server/handlers/exceptions.hpp>
 
+#include "handlers/error_codes.hpp"
 #include "handlers/ingredients/ingredient_json.hpp"
 #include "utils/request.hpp"
 
@@ -9,6 +10,7 @@ namespace foodgram::handlers::ingredients {
 
 using userver::server::handlers::ExternalBody;
 using userver::server::handlers::ResourceNotFound;
+using userver::server::handlers::ServiceErrorCode;
 using userver::server::http::HttpRequest;
 using userver::server::request::RequestContext;
 using userver::storages::postgres::ClusterHostType;
@@ -23,7 +25,7 @@ json::Value GetIngredient::HandleRequestJsonThrow(
 
     const auto rows = pg_client_.GetIngredient(ClusterHostType::kSlave, id);
     if (rows.empty()) {
-        throw ResourceNotFound(ExternalBody{"Ingredient not found"});
+        throw ResourceNotFound(ServiceErrorCode{codes::kNotFound}, ExternalBody{"Ingredient not found"});
     }
 
     return IngredientToJson(rows.front());
