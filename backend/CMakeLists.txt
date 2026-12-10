@@ -18,18 +18,18 @@ userver_setup_environment()
 
 include(FetchContent)
 
+# PDF-Writer (PDFHummus) subsets TrueType fonts and writes a valid /ToUnicode
+# map, so the text of the generated shopping list can be copied out.
 FetchContent_Declare(
-    pdfgen
-    GIT_REPOSITORY https://github.com/AndreRenaud/PDFGen.git
-    GIT_TAG 17e72faaa69814ed824359908339c8fd7c852e00
+    pdfwriter
+    GIT_REPOSITORY https://github.com/galkahana/PDF-Writer.git
+    GIT_TAG v4.9.2
+    GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(pdfgen)
-
-add_library(foodgram_pdfgen STATIC "${pdfgen_SOURCE_DIR}/pdfgen.c")
-target_include_directories(foodgram_pdfgen SYSTEM PUBLIC "${pdfgen_SOURCE_DIR}")
-if(UNIX)
-    target_link_libraries(foodgram_pdfgen PUBLIC m)
-endif()
+set(PDFHUMMUS_NO_DCT ON CACHE BOOL "" FORCE)
+set(PDFHUMMUS_NO_TIFF ON CACHE BOOL "" FORCE)
+set(PDFHUMMUS_NO_PNG ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(pdfwriter)
 
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/fonts/LiberationSans-Regular.ttf" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/fonts")
 
@@ -78,7 +78,7 @@ target_link_libraries(
            userver::universal
            userver::postgresql
            userver::s3api
-           foodgram_pdfgen
+           PDFHummus::PDFWriter
 )
 
 
@@ -115,7 +115,7 @@ userver_add_sql_library(
 target_link_libraries(${PROJECT_NAME}_objs PUBLIC ${PROJECT_NAME}_sql)
 
 # Functional testing
-userver_testsuite_add_simple()
+userver_testsuite_add_simple(REQUIREMENTS "${CMAKE_CURRENT_SOURCE_DIR}/requirements.txt")
 
 # Install
 include(GNUInstallDirs)

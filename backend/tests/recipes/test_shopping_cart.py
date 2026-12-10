@@ -1,4 +1,13 @@
+from io import BytesIO
+
+from pypdf import PdfReader
+
 from tests.models import Recipe, RecipeMinified
+
+
+def _pdf_text(content: bytes) -> str:
+    reader = PdfReader(BytesIO(content))
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
 
 
 async def test_add_to_shopping_cart(api, user, create_recipe):
@@ -64,3 +73,43 @@ async def test_add_to_shopping_cart_unknown_recipe(api, user):
 
     assert status == 404
     assert body["code"] == "not_found"
+
+
+async def test_download_shopping_cart_empty(api, user):
+    status, body = await api.download_shopping_cart(user.token)
+
+    assert status == 400
+    assert body["code"] == "shopping_cart_empty"
+
+
+async def test_download_shopping_cart(api, user, create_recipe):
+    recipe = await create_recipe(user)
+    await api.add_to_shopping_cart(user.token, recipe.id)
+
+    response = await api.download_shopping_cart(user.token)
+    headers = {key.lower(): value for key, value in response.headers.items()}
+
+    assert response.status == 200
+    assert headers["content-type"].startswith("application/pdf")
+    assert "attachment" in headers["content-disposition"]
+    assert response.content.startswith(b"%PDF-")
+    assert response.content.rstrip().endswith(b"%%EOF")
+
+    text = _pdf_text(response.content)
+    assert "Список ингредиентов" in text
+    assert "Картофель" in text
+    assert "100" in text
+
+
+async def test_download_shopping_cart_sums_ingredients(api, user, create_recipe):
+    first = await create_recipe(user, ingredients=[{"id": 1, "amount": 100}])
+    second = await create_recipe(user, ingredients=[{"id": 1, "amount": 50}])
+    await api.add_to_shopping_cart(user.token, first.id)
+    await api.add_to_shopping_cart(user.token, second.id)
+
+    response = await api.download_shopping_cart(user.token)
+
+    assert response.status == 200
+    text = _pdf_text(response.content)
+    assert "Картофель" in text
+    assert "150" in text

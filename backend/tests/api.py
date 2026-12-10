@@ -291,6 +291,11 @@ class Api:
             "DELETE", f"/recipes/{recipe_id}/shopping_cart/", token=token
         )
 
+    async def download_shopping_cart(self, token: str | None) -> ApiResponse:
+        return await self._request(
+            "GET", "/recipes/download_shopping_cart", token=token
+        )
+
     async def list_ingredients(self, name: str | None = None) -> ApiResponse:
         return await self._request(
             "GET", "/ingredients/", params=_query(name=name)

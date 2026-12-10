@@ -19,7 +19,7 @@ PROTECTED_ENDPOINTS = [
     ("DELETE", "/recipes/{recipe_id}/favorite/"),
     ("POST", "/recipes/{recipe_id}/shopping_cart/"),
     ("DELETE", "/recipes/{recipe_id}/shopping_cart/"),
-    ("GET", "/recipes/download_shopping_cart/"),
+    ("GET", "/recipes/download_shopping_cart"),
 ]
 
 

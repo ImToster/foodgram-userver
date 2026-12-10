@@ -1,81 +1,125 @@
 #include "utils/pdf.hpp"
 
 #include <cstddef>
-#include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include <fmt/format.h>
-#include <pdfgen.h>
+
+#include <OutputStringBufferStream.h>
+#include <PDFPage.h>
+#include <PDFRectangle.h>
+#include <PDFTextString.h>
+#include <PDFUsedFont.h>
+#include <PDFWriter.h>
+#include <PageContentContext.h>
 
 namespace foodgram::utils {
 namespace {
 
-constexpr float kFontSize = 14.0f;
-constexpr float kLineHeight = 20.0f;
-constexpr float kTitleX = 50.0f;
-constexpr float kItemX = 70.0f;
-constexpr float kTopMargin = 50.0f;
-constexpr float kBottomMargin = 50.0f;
+constexpr double kPageWidth = 595.2756;  // A4, points
+constexpr double kPageHeight = 841.8898;
+constexpr double kFontSize = 14.0;
+constexpr double kLineHeight = 20.0;
+constexpr double kTitleX = 50.0;
+constexpr double kItemX = 70.0;
+constexpr double kTopMargin = 50.0;
+constexpr double kBottomMargin = 50.0;
+
+void CheckPdf(PDFHummus::EStatusCode status, std::string_view message) {
+    if (status != PDFHummus::eSuccess) {
+        throw std::runtime_error(std::string{message});
+    }
+}
 
 class PdfDocument final {
 public:
     PdfDocument() {
-        pdf_info info{};
-        std::snprintf(info.creator, sizeof(info.creator), "Foodgram");
-        std::snprintf(info.producer, sizeof(info.producer), "Foodgram");
-        std::snprintf(info.title, sizeof(info.title), "Shopping list");
+        CheckPdf(
+            writer_.StartPDFForStream(&output_, ePDFVersion16),
+            "Failed to create PDF document"
+        );
 
-        doc_ = pdf_create(PDF_A4_WIDTH, PDF_A4_HEIGHT, &info);
-        if (!doc_) {
-            throw std::runtime_error("Failed to create PDF document");
-        }
+        auto& info = writer_.GetDocumentContext().GetTrailerInformation().GetInfo();
+        info.Title = PDFTextString{}.FromUTF8("Список покупок");
+        info.Creator = PDFTextString{}.FromUTF8("Foodgram");
+        info.Producer = PDFTextString{}.FromUTF8("Foodgram");
     }
-
-    ~PdfDocument() { pdf_destroy(doc_); }
 
     PdfDocument(const PdfDocument&) = delete;
     PdfDocument& operator=(const PdfDocument&) = delete;
 
-    pdf_doc* Get() const { return doc_; }
+    // The font bytes are cached by the caller. PDF-Writer parses them once per
+    // document and embeds a subset into the result.
+    PDFUsedFont* LoadFont(const PdfFont& font) {
+        const std::vector<IOBasicTypes::Byte> data(font.data.begin(), font.data.end());
+        auto* used_font = writer_.GetFontForFile(data);
+        if (!used_font) {
+            throw std::runtime_error("Failed to load PDF font: " + font.path);
+        }
+        return used_font;
+    }
+
+    void AddLine(PDFUsedFont& font, const std::string& text, double x) {
+        if (page_ && y_ < kBottomMargin) {
+            FinishPage();
+        }
+        if (!page_) {
+            StartPage(font);
+        }
+
+        CheckPdf(context_->Tm(1.0, 0.0, 0.0, 1.0, x, y_), "Failed to position PDF text");
+        CheckPdf(context_->Tj(text), "Failed to write PDF text");
+        y_ -= kLineHeight;
+    }
+
+    std::string Finish() {
+        FinishPage();
+        CheckPdf(writer_.EndPDFForStream(), "Failed to save PDF document");
+        return output_.ToString();
+    }
 
 private:
-    pdf_doc* doc_{};
+    void StartPage(PDFUsedFont& font) {
+        page_ = std::make_unique<PDFPage>();
+        page_->SetMediaBox(PDFRectangle(0.0, 0.0, kPageWidth, kPageHeight));
+
+        context_ = writer_.StartPageContentContext(page_.get());
+        if (!context_) {
+            throw std::runtime_error("Failed to start PDF page");
+        }
+
+        CheckPdf(context_->BT(), "Failed to start PDF text");
+        context_->Tf(&font, kFontSize);
+        y_ = kPageHeight - kTopMargin;
+    }
+
+    void FinishPage() {
+        if (!page_) {
+            return;
+        }
+
+        CheckPdf(context_->ET(), "Failed to finish PDF text");
+        CheckPdf(writer_.EndPageContentContext(context_), "Failed to finish PDF page");
+
+        auto* page = page_.release();
+        CheckPdf(writer_.WritePageAndRelease(page), "Failed to write PDF page");
+        context_ = nullptr;
+    }
+
+    OutputStringBufferStream output_;
+    PDFWriter writer_;
+
+    std::unique_ptr<PDFPage> page_;
+    PageContentContext* context_{};
+    double y_{};
 };
-
-pdf_object* AppendPage(pdf_doc* doc) {
-    auto* page = pdf_append_page(doc);
-    if (!page) {
-        throw std::runtime_error("Failed to add a page to PDF document");
-    }
-    return page;
-}
-
-void AddText(pdf_doc* doc, pdf_object* page, const std::string& text, float x, float y) {
-    if (pdf_add_text(doc, page, text.c_str(), kFontSize, x, y, PDF_BLACK) < 0) {
-        throw std::runtime_error("Failed to add text to PDF document");
-    }
-}
-
-void SetFont(pdf_doc* doc, const PdfFont& font) {
-    // fmemopen does not modify the buffer in read mode, so sharing the cached
-    // font bytes between requests is safe.
-    std::FILE* stream = fmemopen(const_cast<char*>(font.data.data()), font.data.size(), "rb");
-    if (!stream) {
-        throw std::runtime_error("Failed to open PDF font stream: " + font.path);
-    }
-
-    const char* result = pdf_set_font_ttf_file(doc, stream, font.path.c_str());
-    std::fclose(stream);
-
-    if (!result) {
-        throw std::runtime_error("Failed to load PDF font: " + font.path);
-    }
-}
 
 }  // namespace
 
@@ -101,21 +145,12 @@ std::string RenderShoppingListPdf(
     const PdfFont& font
 ) {
     PdfDocument pdf;
-    SetFont(pdf.Get(), font);
+    auto* used_font = pdf.LoadFont(font);
 
-    auto* page = AppendPage(pdf.Get());
-    float y = pdf_page_height(page) - kTopMargin;
-
-    AddText(pdf.Get(), page, "Список ингредиентов:", kTitleX, y);
-    y -= kLineHeight;
+    pdf.AddLine(*used_font, "Список ингредиентов:", kTitleX);
 
     std::size_t index = 1;
     for (const auto& ingredient : ingredients) {
-        if (y < kBottomMargin) {
-            page = AppendPage(pdf.Get());
-            y = pdf_page_height(page) - kTopMargin;
-        }
-
         const auto line = fmt::format(
             "{}. {} ({}) - {}",
             index++,
@@ -123,31 +158,10 @@ std::string RenderShoppingListPdf(
             ingredient.measurement_unit,
             ingredient.amount
         );
-        AddText(pdf.Get(), page, line, kItemX, y);
-        y -= kLineHeight;
+        pdf.AddLine(*used_font, line, kItemX);
     }
 
-    char* buffer = nullptr;
-    std::size_t size = 0;
-    std::FILE* stream = open_memstream(&buffer, &size);
-    if (!stream) {
-        throw std::runtime_error("Failed to allocate PDF buffer");
-    }
-
-    const int save_result = pdf_save_file(pdf.Get(), stream);
-    std::fclose(stream);
-
-    std::string data;
-    if (buffer) {
-        data.assign(buffer, size);
-        std::free(buffer);
-    }
-
-    if (save_result < 0) {
-        throw std::runtime_error("Failed to save PDF document");
-    }
-
-    return data;
+    return pdf.Finish();
 }
 
 }  // namespace foodgram::utils
